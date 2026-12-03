@@ -1,5 +1,4 @@
 """Schematic of the biological mechanism and its abstraction in the decision model."""
-import os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -8,8 +7,8 @@ from matplotlib.patches import Circle, Ellipse, Polygon, FancyBboxPatch, FancyAr
 
 NAVY, CRIMSON, BLACK, FOREST, GREY = "#1f3a93", "#a31515", "#111111", "#1e6b3a", "#6b6b6b"
 PALE_B, PALE_G, PALE_R, PALE_K = "#e9eef8", "#e8f2eb", "#f7e8e8", "#f2f2f2"
-plt.rcParams.update({"font.family": "serif", "font.serif": ["DejaVu Serif"],
-                     "mathtext.fontset": "dejavuserif", "font.size": 7.2,
+plt.rcParams.update({"font.family": "serif", "font.serif": ["cmr10"],
+                     "mathtext.fontset": "cm", "axes.unicode_minus": False, "font.size": 7.2,
                      "savefig.dpi": 600, "savefig.bbox": "tight"})
 
 fig = plt.figure(figsize=(7.2, 5.3))
@@ -24,6 +23,8 @@ def arrow(p, q, col=BLACK, ls="-", lw=0.9, rad=0.0):
 
 def txt(x, y, s, **k):
     k.setdefault("ha", "center"); k.setdefault("va", "center")
+    if k.pop("fontweight", None) == "bold":
+        k["fontfamily"] = "cmb10"
     ax.text(x, y, s, **k)
 
 
@@ -48,7 +49,7 @@ ax.add_patch(Circle((cx, cy), 2.6, fc="none", ec=CRIMSON, lw=1.8))
 for th in np.linspace(0, 2 * np.pi, 12, endpoint=False):
     ax.plot([cx + 2.6 * np.cos(th), cx + 3.3 * np.cos(th)], [cy + 2.6 * np.sin(th), cy + 3.3 * np.sin(th)],
             color=CRIMSON, lw=0.6)
-txt(cx, 91, "LNP–circRNA dose", fontweight="bold")
+txt(cx, 91, "LNP-circRNA dose", fontweight="bold")
 txt(cx, 69.5, "dose $d_j$ at $\\tau_j$\ntemplate $R$", color=CRIMSON)
 
 # --- antigen-presenting cell
@@ -126,15 +127,15 @@ txt(97, 56.8, "tumour burden $X$", color=CRIMSON)
 # --- reactogenicity
 arrow((11, 66.2), (11, 59.6), col=BLACK)
 box(1, 51.5, 38, 7.8, PALE_K, BLACK)
-txt(20, 55.4, "innate sensing of RNA and lipid\n→ reactogenicity, CTCAE grade $\\mathsf{g}_t$")
+txt(20, 55.4, "innate sensing of RNA and lipid\n$\\rightarrow$ reactogenicity, CTCAE grade $\\mathsf{g}_t$")
 
 # --- interval effect
 box(113.5, 64, 29.5, 34, "white", BLACK)
 txt(128.25, 94.2, "Interval $\\Delta$ between doses", fontweight="bold")
 txt(128.25, 87.6, "longer $\\Delta$: memory pool $B(\\Delta)$\nhas matured further", color=FOREST)
-txt(128.25, 81.3, "⇒ larger antibody boost", color=FOREST)
+txt(128.25, 81.3, "$\\Rightarrow$ larger antibody boost", color=FOREST)
 txt(128.25, 74.4, "longer $\\Delta$: precursor pool\n$M(\\Delta)$ has decayed", color=NAVY)
-txt(128.25, 68.1, "⇒ smaller T-cell boost", color=NAVY)
+txt(128.25, 68.1, "$\\Rightarrow$ smaller T-cell boost", color=NAVY)
 
 ax.plot([1, 143], [48.6, 48.6], color=GREY, lw=0.6, ls=(0, (4, 3)))
 
@@ -143,39 +144,50 @@ txt(1, 45.5, "(b) Abstraction used for weekly booster decisions", ha="left", fon
 
 box(1, 2, 34, 39.5, "white", BLACK)
 txt(18, 38.4, "Observations at week $t$", fontweight="bold")
-rows = [("ELISpot readout", "$C_t$"), ("IgG readout", "$H_t$"), ("tumour change", "$U_t$"),
-        ("grade $\\geq3$ event", "$\\mathrm{Tox}_t$"), ("grade $\\geq2$ history", "$R_t$"),
-        ("baseline risk", "$B_t$"), ("weeks since dose", "$S_t$"), ("doses received", "$N_t$")]
+rows = [("ELISpot readout", "$C_t$"), ("IgG readout", "$Y_t$"), ("tumour change", "$U_t$"),
+        ("toxicity grade class", "$\\mathrm{Tox}_t$"), ("grade $\\geq2$ history", "$\\mathit{Hx}_t$"),
+        ("baseline risk", "$\\mathit{Bl}_t$"), ("weeks since dose", "$S_t$"), ("doses received", "$N_t$")]
 ys = np.linspace(34.0, 6.0, 8)
 for (lab, sym), y in zip(rows, ys):
     txt(3.2, y, lab, ha="left")
-    txt(25.5, y, "→", ha="center")
+    txt(25.5, y, "$\\rightarrow$", ha="center")
     txt(28.0, y, sym, ha="left", color=CRIMSON)
 arrow((35.6, 22), (40.4, 22))
 
 box(41, 2, 41, 39.5, "white", BLACK)
-txt(61.5, 38.4, "Markov $k$-tree transition model", fontweight="bold")
+txt(61.5, 38.4, "Sparse factored transition model", fontweight="bold")
 names = ["C", "H", "U", "Tox", "R", "B", "S", "N"]
+shown = {"C": "$C$", "H": "$Y$", "U": "$U$", "Tox": "Tox", "R": "$\\mathit{Hx}$", "B": "$\\mathit{Bl}$",
+         "S": "$S$", "N": "$N$"}
 ny = np.linspace(33.0, 9.5, 8)
 xl, xr = 51.5, 72.5
 txt(xl, 36.0, "$t$", color=BLACK); txt(xr, 36.0, "$t+1$", color=BLACK)
 for n, y in zip(names, ny):
     for x in (xl, xr):
         ax.add_patch(Circle((x, y), 1.45, fc="white", ec=BLACK, lw=0.7))
-    lbl = "Tox" if n == "Tox" else n
-    txt(xl - 3.6, y, lbl, fontsize=6.2, ha="right")
+    txt(xl - 3.6, y, shown[n], fontsize=6.2, ha="right")
     ax.plot([xl + 1.5, xr - 1.5], [y, y], color=GREY, lw=0.5, ls=(0, (2, 2)))
 pos = {n: y for n, y in zip(names, ny)}
-for (child, par) in [("Tox", "B"), ("R", "B"), ("H", "S"), ("U", "N"), ("C", "N"), ("U", "C"), ("Tox", "R")]:
+import json as _json
+_S = _json.load(open("results/structures.json"))
+_freq = {}
+for _s in _S:
+    for child in ["C", "H", "U", "Tox"]:
+        for par in _s["parents"][child]:
+            _freq[(child, par)] = _freq.get((child, par), 0) + 1 / len(_S)
+EDGES = sorted(k for k, v in _freq.items() if v >= 0.6)
+for (child, par) in EDGES:
     ax.add_patch(FancyArrowPatch((xl + 1.4, pos[par]), (xr - 1.5, pos[child]), arrowstyle="-|>",
                                  mutation_scale=5, color=CRIMSON, lw=0.6, shrinkA=0, shrinkB=0))
-txt(61.5, 5.0, "each node at $t+1$: own past, action $a_t$\nand at most $k$ parents; Dirichlet tables",
-    fontsize=6.2)
+ax.add_patch(FancyArrowPatch((xl + 1.4, pos["Tox"]), (xr - 1.5, pos["R"]), arrowstyle="-|>",
+                             mutation_scale=5, color=BLACK, lw=0.6, shrinkA=0, shrinkB=0))
+txt(61.5, 5.0, "stochastic nodes: own past, action $a_t$, at most $k$\nparents; $\\mathit{Hx},\\mathit{Bl},S,N$: exact rules",
+    fontsize=6.0)
 arrow((82.6, 22), (87.4, 22))
 
 box(88, 2, 26.5, 39.5, "white", BLACK)
 txt(101.25, 38.4, "Safety screen", fontweight="bold")
-txt(101.25, 30.0, "$\\mathrm{UCB}_{0.90}$ of\n$\\mathbb{P}(\\mathrm{Tox}_{t+1}=1\\mid\\mathbf{z}_t,a)$\n$\\leq\\delta$",
+txt(101.25, 30.0, "$\\mathrm{UCB}_{0.90}$ of\n$\\mathbb{P}(\\mathrm{Tox}_{t+1}=2\\mid\\mathbf{z}_t,a)$\n$\\leq\\delta$",
     color=CRIMSON)
 ax.plot([90, 112.5], [21.5, 21.5], color=GREY, lw=0.5)
 txt(101.25, 13.5, "backward induction\nover admissible actions\nmaximizes expected\nclinical utility")
@@ -187,8 +199,7 @@ for (lab, y, col) in [("defer", 30.0, BLACK), ("full booster", 22.0, NAVY), ("re
     ax.add_patch(FancyBboxPatch((122.6, y - 2.6), 18.3, 5.2, boxstyle="round,pad=0,rounding_size=2.4",
                                 fc="white", ec=col, lw=0.9))
     txt(131.75, y, lab, color=col)
-txt(131.75, 6.0, "a booster adds\na new dose to $R$", fontsize=6.2, color=CRIMSON)
+txt(131.75, 6.0, "a booster adds a new\ndose to template $R$", fontsize=6.2, color=CRIMSON)
 
-os.makedirs("figures", exist_ok=True)
 fig.savefig("figures/Fig1_Mechanism_and_abstraction.png")
 print("ok")

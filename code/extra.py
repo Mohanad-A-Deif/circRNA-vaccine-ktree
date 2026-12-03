@@ -6,7 +6,7 @@ import pandas as pd
 from core import logged_data, prior_data, fit_policy, POP
 from sim import rollout, Cohort, DOSE
 from baselines import Q3W
-from ktree import NODES
+from factored_model import NODES
 
 
 def pitch_interval_effect(B=2000, seed=0):
@@ -63,6 +63,9 @@ def case_studies(seed=3, delta=0.10):
                                       action=step["a"], ucb_full=pl.tox_ucb_tab[idx, 1],
                                       mean_full=pl.tox_mean_tab[idx, 1],
                                       allowed_full=pl.allowed[idx, 1],
+                                      ucb_red=pl.tox_ucb_tab[idx, 2],
+                                      allowed_red=pl.allowed[idx, 2],
+                                      true_risk_red=step["risk_red"],
                                       Q_defer=Q[:, 0], Q_full=Q[:, 1], Q_red=Q[:, 2],
                                       true_risk_full=step["risk_full"])))
     df = pd.concat(rows)

@@ -2,7 +2,7 @@
 import numpy as np
 from sim import Cohort, rollout, load_pop, W, DOSE, PLATFORM_KR, T_WEEKS
 from baselines import Q3W, PRIME_BOOST, EXTENDED, clinician_rule, behaviour_policy
-from ktree import Discretizer, KTreeModel, Planner, collect
+from factored_model import Discretizer, FactoredModel, Planner, collect
 
 POP = load_pop()
 E_THR = 2.3      # clinician-rule threshold on log10(ELISpot+10)
@@ -36,7 +36,7 @@ def fit_policy(traj, prior_traj=None, L=5, k=2, prior_ess="cv", delta=0.10,
     disc = disc or Discretizer(L).fit(allE, allH)
     D = collect(traj, disc)
     P = collect(prior_traj, disc) if prior_traj is not None else None
-    model = KTreeModel(disc.card, k=k, prior_ess=prior_ess)
+    model = FactoredModel(disc.card, k=k, prior_ess=prior_ess)
     model.fit(D, prior=P)
     plan = Planner(model, D, W, delta=delta, level=level, constraint=constraint).solve()
     return plan.policy(disc), dict(model=model, plan=plan, disc=disc, D=D)
@@ -50,6 +50,8 @@ def metrics(co, ret, traj, delta=0.10):
     boosts = gave.copy()
     boosts[:, 0] = False                     # prime is common to all policies
     nb = boosts.sum()
+    rb = np.where(boosts, risk, 0.0)
+    has_b = boosts.any(1)
     out = dict(
         V=float(ret.mean()),
         doses=float(gave.sum(1).mean()),
@@ -63,6 +65,11 @@ def metrics(co, ret, traj, delta=0.10):
         true_risk_per_boost=float(risk[boosts].mean()) if nb else 0.0,
         viol_rate=float((risk[boosts] > delta).mean()) if nb else 0.0,
         p95_risk=float(np.quantile(risk[boosts], 0.95)) if nb else 0.0,
+        # patient-level summaries
+        pat_viol=float(((rb > delta).any(1)).mean()),
+        pat_viol_among_boosted=float(((rb > delta).any(1))[has_b].mean()) if has_b.any() else 0.0,
+        cum_risk=float((1 - np.prod(1 - rb, axis=1)).mean()),
+        cum_risk_p90=float(np.quantile(1 - np.prod(1 - rb, axis=1), 0.90)),
     )
     # mean interval between consecutive doses (weeks)
     iv = []

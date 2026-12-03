@@ -1,5 +1,4 @@
 """All manuscript figures (consistent typography, line widths and dark academic colours)."""
-import os
 import json
 import numpy as np
 import pandas as pd
@@ -11,7 +10,8 @@ from matplotlib.patches import FancyArrowPatch
 # ----------------------------------------------------------------- style
 NAVY, CRIMSON, BLACK, FOREST, PLUM, GREY = "#1f3a93", "#a31515", "#111111", "#1e6b3a", "#5b2a86", "#6b6b6b"
 plt.rcParams.update({
-    "font.family": "serif", "font.serif": ["DejaVu Serif"], "mathtext.fontset": "dejavuserif",
+    "font.family": "serif", "font.serif": ["cmr10"], "mathtext.fontset": "cm",
+    "axes.formatter.use_mathtext": True, "axes.unicode_minus": False,
     "font.size": 9, "axes.titlesize": 9, "axes.labelsize": 9, "legend.fontsize": 8,
     "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.linewidth": 0.8,
     "lines.linewidth": 1.6, "lines.markersize": 5, "axes.grid": True, "grid.color": "#dddddd",
@@ -20,17 +20,18 @@ plt.rcParams.update({
 })
 W1, W2 = 3.5, 7.2          # single / double column widths (inches)
 OUT = "figures"
-os.makedirs(OUT, exist_ok=True)
 POL_ORDER = ["Fixed extended", "Fixed prime-boost", "Clinician rule", "Fixed q3w",
-             "FQI (model-free)", "k-tree, delta=0.05", "k-tree (proposed)"]
+             "FQI (model-free)", "FQI + safety screen", "Proposed, delta=0.05", "Proposed"]
 POL_LABEL = {"Fixed extended": "Fixed extended (0,8,16)", "Fixed prime-boost": "Fixed prime-boost (0,4,8,16)",
              "Clinician rule": "Clinician-style rule", "Fixed q3w": "Fixed q3w (8 doses)",
-             "FQI (model-free)": "Fitted Q-iteration", "k-tree, delta=0.05": r"k-tree, $\delta=0.05$",
-             "k-tree (proposed)": r"k-tree, $\delta=0.10$ (proposed)"}
+             "FQI (model-free)": "Fitted Q-iteration", "FQI + safety screen": "FQI + safety screen",
+             "Proposed, delta=0.05": r"Proposed, $\delta=0.05$",
+             "Proposed": r"Proposed, $\delta=0.10$"}
 POL_COL = {"Fixed extended": GREY, "Fixed prime-boost": GREY, "Clinician rule": PLUM, "Fixed q3w": BLACK,
-           "FQI (model-free)": FOREST, "k-tree, delta=0.05": NAVY, "k-tree (proposed)": CRIMSON}
+           "FQI (model-free)": FOREST, "FQI + safety screen": FOREST, "Proposed, delta=0.05": NAVY,
+           "Proposed": CRIMSON}
 POL_MK = {"Fixed extended": "v", "Fixed prime-boost": "^", "Clinician rule": "D", "Fixed q3w": "s",
-          "FQI (model-free)": "P", "k-tree, delta=0.05": "o", "k-tree (proposed)": "o"}
+          "FQI (model-free)": "P", "FQI + safety screen": "X", "Proposed, delta=0.05": "o", "Proposed": "o"}
 
 
 def ci(x):
@@ -40,7 +41,7 @@ def ci(x):
 
 
 def panel(ax, s):
-    ax.text(-0.14, 1.04, s, transform=ax.transAxes, fontweight="bold", fontsize=10, va="bottom")
+    ax.text(-0.14, 1.04, s, transform=ax.transAxes, fontfamily="cmb10", fontsize=10, va="bottom")
 
 
 # --------------------------------------------------------- Fig 1: PITCH validation
@@ -135,8 +136,9 @@ def fig_main():
 def fig_frontier():
     d = pd.read_csv("results/frontier.csv")
     fig, axes = plt.subplots(1, 2, figsize=(W2, 2.6))
-    series = [("k-tree (ucb)", "k-tree, credible bound", CRIMSON, "o", "-"),
-              ("k-tree (mean)", "k-tree, point estimate", NAVY, "s", "--"),
+    series = [("Proposed (ucb)", "Proposed, credible bound", CRIMSON, "o", "-"),
+              ("Proposed (mean)", "Proposed, point estimate", NAVY, "s", "--"),
+              ("No prior (ucb)", "Credible bound, no prior", PLUM, "D", "-."),
               ("FQI", "Fitted Q-iteration (no constraint)", FOREST, "P", ":")]
     deltas = sorted(d.delta_set.unique())
     xt = np.arange(len(deltas))
@@ -183,8 +185,8 @@ def fig_sensitivity():
     cb.set_label("Mean clinical value $V$")
     panel(ax, "(a)")
     ax = axes[1]
-    for name, lab, col, mk, ls in [("k-tree (proposed)", "k-tree with mechanistic prior", CRIMSON, "o", "-"),
-                                   ("k-tree, no prior", "k-tree without prior", NAVY, "s", "--"),
+    for name, lab, col, mk, ls in [("Proposed", "Proposed, with mechanistic prior", CRIMSON, "o", "-"),
+                                   ("No prior", "Proposed, without prior", NAVY, "s", "--"),
                                    ("FQI (model-free)", "Fitted Q-iteration", FOREST, "P", ":")]:
         g = ds[ds.policy == name]
         ns = sorted(g.n_train.unique())
@@ -205,9 +207,10 @@ def fig_sensitivity():
 def fig_structure():
     S = json.load(open("results/structures.json"))
     nodes = ["C", "H", "U", "Tox", "R", "B", "S", "N"]
-    lab = {"C": "T-cell C", "H": "Antibody H", "U": "Tumour U", "Tox": "Toxicity Tox",
-           "R": "Reactogenicity R", "B": "Baseline risk B", "S": "Weeks since dose S", "N": "Doses N"}
-    learned = ["C", "H", "U", "Tox", "R"]
+    lab = {"C": "T-cell $C$", "H": "Antibody $Y$", "U": "Tumour $U$", "Tox": r"Toxicity $\mathrm{Tox}$",
+           "R": r"History $\mathit{Hx}$", "B": r"Baseline risk $\mathit{Bl}$", "S": "Weeks since dose $S$",
+           "N": "Doses $N$"}
+    learned = ["C", "H", "U", "Tox"]
     M = np.zeros((len(learned), len(nodes)))
     for s_ in S:
         for i, child in enumerate(learned):
@@ -223,8 +226,8 @@ def fig_structure():
             else:
                 ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=7,
                         color="white" if M[i, j] > 0.6 else BLACK)
-    ax.set_xticks(range(len(nodes))); ax.set_xticklabels([lab[n] + r"$_t$" for n in nodes], rotation=35, ha="right")
-    ax.set_yticks(range(len(learned))); ax.set_yticklabels([lab[n] + r"$_{t+1}$" for n in learned])
+    ax.set_xticks(range(len(nodes))); ax.set_xticklabels([lab[n] + " ($t$)" for n in nodes], rotation=35, ha="right")
+    ax.set_yticks(range(len(learned))); ax.set_yticklabels([lab[n] + " ($t+1$)" for n in learned])
     ax.set_xlabel("Candidate parent (current slice)"); ax.set_ylabel("Child (next slice)")
     ax.grid(False)
     cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
@@ -236,7 +239,7 @@ def fig_structure():
 
 # --------------------------------------------------------- Fig 7: calibration
 def fig_calibration():
-    d = pd.read_csv("results/calibration.csv")
+    d = pd.read_csv("results/calibration.csv.gz")
     fig, ax = plt.subplots(figsize=(W1, 2.9))
     for col_name, lab, col, mk in [("p_mean", "Posterior mean", NAVY, "s"), ("p_ucb", "90% upper credible bound", CRIMSON, "o")]:
         q = pd.qcut(d[col_name].rank(method="first"), 8, labels=False)
@@ -270,6 +273,7 @@ def fig_cases(delta=0.10):
         ax.set_ylabel("Log tumour change")
         ax = axes[2, j]
         ax.step(g.week, 100 * g.ucb_full, where="mid", color=CRIMSON, label="Credible bound, full boost")
+        ax.step(g.week, 100 * g.ucb_red, where="mid", color=NAVY, ls="-.", label="Credible bound, reduced boost")
         ax.plot(g.week, 100 * g.true_risk_full, color=GREY, ls="--", lw=1, label="True risk (simulator)")
         ax.axhline(100 * delta, color=BLACK, ls=":", lw=1, label=r"Tolerance $\delta$")
         for _, r in g.iterrows():
@@ -284,8 +288,8 @@ def fig_cases(delta=0.10):
     for a, s in zip(axes.T.ravel(), "abcdef"):
         panel(a, f"({s})")
     h, l = axes[2, 1].get_legend_handles_labels()
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
-    fig.legend(h, l, loc="lower center", ncol=5, fontsize=7, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.legend(h, l, loc="lower center", ncol=3, fontsize=7, bbox_to_anchor=(0.5, -0.01))
     fig.savefig(f"{OUT}/Fig9_Case_studies.png")
     plt.close(fig)
 
@@ -293,7 +297,7 @@ def fig_cases(delta=0.10):
 # --------------------------------------------------------- Fig 9: platform policy
 def fig_platform_policy():
     d = pd.read_csv("results/platform.csv")
-    pols = ["Fixed extended", "Fixed prime-boost", "Fixed q3w", "k-tree (proposed)"]
+    pols = ["Fixed extended", "Fixed prime-boost", "Fixed q3w", "Proposed"]
     fig, axes = plt.subplots(1, 2, figsize=(W2, 2.6))
     x = np.arange(len(pols))
     for k, (plat, col, hatch) in enumerate([("circRNA", CRIMSON, None), ("mRNA", NAVY, "//")]):
@@ -304,7 +308,7 @@ def fig_platform_policy():
             ax.set_ylabel(lab)
     for ax in axes:
         ax.set_xticks(x)
-        ax.set_xticklabels(["Extended", "Prime-boost", "q3w", "k-tree"])
+        ax.set_xticklabels(["Extended", "Prime-boost", "q3w", "Proposed"])
         ax.grid(axis="x", visible=False)
     axes[0].legend(loc="upper left")
     panel(axes[0], "(a)"); panel(axes[1], "(b)")

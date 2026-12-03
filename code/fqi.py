@@ -13,7 +13,7 @@ def feats(o):
                  np.minimum(o["wsd"], 10), o["ndoses"], o["t"]]
 
 
-def build(traj):
+def build(traj, feats=feats):
     S, A, R, S2, done = [], [], [], [], []
     for k in range(len(traj) - 1):
         o, o2, a = traj[k]["obs"], traj[k + 1]["obs"], traj[k]["a"]
@@ -32,10 +32,31 @@ def feasible(F):
     return ok
 
 
-def fit_fqi(traj, iters=20, gamma=0.98, seed=0):
-    S, A, R, S2, done = build(traj)
+def disc_feats(disc):
+    """One-hot encoding of the discretised decision state (same state as the
+    proposed model) plus the week index."""
+    def f(o):
+        z = disc.transform(o)
+        cols = [np.eye(c)[z[:, j]] for j, c in enumerate(disc.card)]
+        return np.c_[np.concatenate(cols, 1), o["t"],
+                     np.minimum(o["wsd"], 10), o["ndoses"]]
+    return f
+
+
+def fit_fqi(traj, iters=20, gamma=0.98, seed=0, feat_fn=None, safety=None):
+    """feat_fn: state features (default: continuous readouts and history);
+    safety: optional function obs -> (n, NA) boolean mask of admissible actions
+    (e.g. the credible-bound screen of the proposed model), applied at decision time."""
+    ff = feats if feat_fn is None else feat_fn
+    S, A, R, S2, done = build(traj, ff)
+    # feasibility columns: wsd and ndoses are the last two / positions 6,7
+    def feas_of(F):
+        ok = np.ones((len(F), NA), bool)
+        ok[F[:, -2 if feat_fn is not None else 6] < 1, 1:] = False
+        ok[F[:, -1 if feat_fn is not None else 7] >= 8, 1:] = False
+        return ok
     X = np.c_[S, np.eye(NA)[A]]
-    ok2 = feasible(S2)
+    ok2 = feas_of(S2)
     model = None
     y = R.copy()
     for it in range(iters):
@@ -47,9 +68,13 @@ def fit_fqi(traj, iters=20, gamma=0.98, seed=0):
         y = R + gamma * np.where(done, 0.0, q2)
 
     def pol(obs, co):
-        F = feats(obs)
+        F = ff(obs)
         q = np.stack([model.predict(np.c_[F, np.tile(np.eye(NA)[a], (len(F), 1))])
                       for a in range(NA)], 1)
-        q = np.where(feasible(F), q, -np.inf)
+        ok = feas_of(F)
+        if safety is not None:
+            ok = ok & safety(obs)
+            ok[:, 0] = True
+        q = np.where(ok, q, -np.inf)
         return q.argmax(1)
     return pol

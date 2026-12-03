@@ -34,8 +34,17 @@ class Cohort:
     IMM_SCALE = 0.15
 
     def __init__(self, n, rng, pop, platform="circRNA", kR=None, het=1.0,
-                 tox_shift=0.0, imm_scale=None, kill_scale=1.0, simple_tox=False):
+                 tox_shift=0.0, imm_scale=None, kill_scale=1.0, simple_tox=False,
+                 tumour="exp", infiltration=0.0, sat=None, exh=0.0, mask=None):
         self.n = n
+        # structural variants of the ground-truth simulator (sensitivity analyses)
+        #   tumour: "exp" (constant net growth), "gompertz", "logistic"
+        #   infiltration: theta in kill * exp(-theta * max(X, 0)) (impaired infiltration)
+        #   sat: half-saturation constant of antigen presentation (A / (1 + A / sat))
+        #   exh: exhaustion strength epsilon in 1 / (1 + epsilon * Q), Q = antigen exposure
+        #   mask: half-masking IgG readout level for antigen available to T cells
+        self.tumour, self.infiltration = tumour, infiltration
+        self.sat, self.exh, self.mask = sat, exh, mask
         if imm_scale is not None:
             self.IMM_SCALE = imm_scale
         self.simple_tox = simple_tox
@@ -58,6 +67,7 @@ class Cohort:
         self.g = 0.004 * lg(0.5)            # per day
         self.kill = 0.010 * kill_scale * lg(0.6)   # per day at saturation
         self.KE = 120.0                      # SFU/1e6 at half-maximal kill
+        self.XMAX = np.log(3.0)              # carrying capacity 3x baseline burden
         # toxicity
         self.frail = rng.normal(0, 1, n)     # latent frailty
         # observable baseline risk marker (e.g. performance status / inflammation),
@@ -73,7 +83,7 @@ class Cohort:
     # ------------------------------------------------------------------ state
     def reset(self):
         n = self.n
-        self.x = {k: np.zeros(n) for k in ["R", "A", "G", "Bm", "P", "H", "E", "M"]}
+        self.x = {k: np.zeros(n) for k in ["R", "A", "G", "Bm", "P", "H", "E", "M", "Q"]}
         self.X = np.zeros(n)            # log tumour burden relative to baseline
         self.t = 0
         self.last_dose_week = np.full(n, -99)
@@ -121,18 +131,30 @@ class Cohort:
         Esum = np.zeros(self.n)
         steps = int(7 / DT)
         for _ in range(steps):
-            R, A, G, Bm, Pc, H, E, M = (x[k] for k in ["R", "A", "G", "Bm", "P", "H", "E", "M"])
+            R, A, G, Bm, Pc, H, E, M, Q = (x[k] for k in ["R", "A", "G", "Bm", "P", "H", "E", "M", "Q"])
+            Ap = A / (1 + A / self.sat) if self.sat else A          # presented antigen
+            AT = Ap / (1 + self.cH * np.maximum(H, 0) / self.mask) if self.mask else Ap
+            exf = 1 / (1 + self.exh * Q) if self.exh else 1.0
             x["R"] = R + DT * (-p["kR"] * R)
             x["A"] = A + DT * (R - p["kA"] * A)
-            x["G"] = G + DT * (p["g"] * A - p["dG"] * G)
+            x["G"] = G + DT * (p["g"] * Ap - p["dG"] * G)
             x["Bm"] = Bm + DT * (p["m"] * G - p["dBm"] * Bm)
-            x["P"] = Pc + DT * (p["p"] * A * (1 + p["kB"] * Bm) - p["dP"] * Pc)
+            x["P"] = Pc + DT * (p["p"] * Ap * (1 + p["kB"] * Bm) - p["dP"] * Pc)
             x["H"] = H + DT * (Pc - p["dH"] * H)
-            x["E"] = E + DT * (p["s"] * A * (1 + p["kT"] * M) - p["dE"] * E)
-            x["M"] = M + DT * (p["f"] * A - p["dM"] * M)
+            x["E"] = E + DT * (p["s"] * AT * exf * (1 + p["kT"] * M) - p["dE"] * E)
+            x["M"] = M + DT * (p["f"] * AT - p["dM"] * M)
+            x["Q"] = Q + DT * (A - 0.01 * Q)
             Esfu = self.cE * np.maximum(x["E"], 0)
             Esum += Esfu
-            self.X = self.X + DT * (self.g - self.kill * Esfu / (Esfu + self.KE))
+            if self.tumour == "gompertz":      # dX = a (Xmax - X), a Xmax = g
+                growth = self.g / self.XMAX * (self.XMAX - self.X)
+            elif self.tumour == "logistic":    # dN = r N (1 - N/K), K = e^XMAX N0
+                growth = self.g / (1 - np.exp(-self.XMAX)) * (1 - np.exp(self.X - self.XMAX))
+            else:
+                growth = self.g
+            kill = self.kill * (np.exp(-self.infiltration * np.maximum(self.X, 0))
+                                if self.infiltration else 1.0)
+            self.X = self.X + DT * (growth - kill * Esfu / (Esfu + self.KE))
         self.X = np.clip(self.X, -3.0, 2.0)
         self.t += 1
         return self.observe()
@@ -154,6 +176,7 @@ class Cohort:
             ndoses=self.n_doses.copy(),
             brisk=self.brisk.copy(),
             maxtox=self.tox_hist[:, :self.t].max(axis=1) if self.t > 0 else np.zeros(self.n, int),
+            maxtox_prev=self.tox_hist[:, :self.t - 1].max(axis=1) if self.t > 1 else np.zeros(self.n, int),
             t=np.full(self.n, self.t))
         miss = r.random(self.n) < self.p_miss
         obs["miss"] = miss
@@ -162,6 +185,12 @@ class Cohort:
 
 # ------------------------------------------------------------------ reward
 W = dict(cell=0.30, hum=0.15, tum=0.60, tox=2.0, dose=0.03)
+W_NOMINAL = dict(W)
+
+
+def set_weights(**kw):
+    """Change reward weights in place (shared by simulator, planner and FQI)."""
+    W.clear(); W.update(W_NOMINAL); W.update(kw)
 
 
 def reward_from_latent(L, X_prev, tox, dose):
@@ -202,7 +231,8 @@ def rollout(policy, n, seed, pop, platform="circRNA", record=False, **ckw):
         a = np.where((a > 0) & (too_soon | maxed), 0, a)
         if record:
             traj.append(dict(t=t, obs=cur, a=a.copy(), risk=co.p_grade_ge3(DOSE[a]),
-                             risk_full=co.p_grade_ge3(np.ones(n))))
+                             risk_full=co.p_grade_ge3(np.ones(n)),
+                             risk_red=co.p_grade_ge3(np.full(n, 0.5))))
         obs = co.step(a)
         L = co.latent()
         r = reward_from_latent(L, X_prev, co.tox, DOSE[a])

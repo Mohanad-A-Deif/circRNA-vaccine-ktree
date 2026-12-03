@@ -10,7 +10,6 @@ whether the model captures how dose spacing changes humoral and cellular
 responses.
 """
 import json
-import os
 import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
@@ -140,7 +139,7 @@ def main():
                    n_train_subj=int(tr.id.nunique()), n_test_subj=int(te.id.nunique())),
               open("results/pitch_fit.json", "w"), indent=2)
     out.to_csv("results/pitch_validation.csv", index=False)
-    d.to_csv("results/pitch_obs.csv", index=False)
+    d.assign(yhat=np.r_[yhat_tr, yhat_te] if False else np.nan).to_csv("results/pitch_obs.csv", index=False)
     tr.assign(yhat=yhat_tr).to_csv("results/pitch_train_pred.csv", index=False)
     te.assign(yhat=yhat_te, yref=yref).to_csv("results/pitch_test_pred.csv", index=False)
     print(out.round(3).to_string())
