@@ -1,0 +1,80 @@
+{
+ "invariance": {
+  "max_rel_diff_H": 1.7879145895351056e-15,
+  "max_rel_diff_E": 4.72683227002593e-16
+ },
+ "solver": [
+  {
+   "context": "PITCH two-dose",
+   "interval": 21.0,
+   "readout": "IgG",
+   "max_abs_diff_log10": 0.004114821887122755
+  },
+  {
+   "context": "PITCH two-dose",
+   "interval": 21.0,
+   "readout": "ELISpot",
+   "max_abs_diff_log10": 0.002720826058269621
+  },
+  {
+   "context": "PITCH two-dose",
+   "interval": 56.0,
+   "readout": "IgG",
+   "max_abs_diff_log10": 0.004114821887122755
+  },
+  {
+   "context": "PITCH two-dose",
+   "interval": 56.0,
+   "readout": "ELISpot",
+   "max_abs_diff_log10": 0.002720826058269621
+  },
+  {
+   "context": "PITCH two-dose",
+   "interval": 77.0,
+   "readout": "IgG",
+   "max_abs_diff_log10": 0.004114821887122755
+  },
+  {
+   "context": "PITCH two-dose",
+   "interval": 77.0,
+   "readout": "ELISpot",
+   "max_abs_diff_log10": 0.002720826058269621
+  },
+  {
+   "context": "Simulator, circRNA q3w x8",
+   "interval": 21.0,
+   "readout": "IgG",
+   "max_abs_diff_log10": 0.0014317994578609827
+  },
+  {
+   "context": "Simulator, circRNA q3w x8",
+   "interval": 21.0,
+   "readout": "ELISpot",
+   "max_abs_diff_log10": 0.0012196328766493902
+  }
+ ],
+ "boot_n": 100,
+ "boot_sec": 1324.4504222869873,
+ "interval_effect_boot": {
+  "IgG": [
+   -0.3488325319102844,
+   -0.3267620246450913,
+   -0.15279425037151567
+  ],
+  "ELISpot": [
+   0.0015362207533252791,
+   0.10333356333610833,
+   0.1650200189544853
+  ]
+ },
+ "offsets": {
+  "IgG_min": 6.7900331,
+  "IgG_q01": 23.0072620211,
+  "IgG_q05": 62.18861194,
+  "ELISpot_min": 0.0,
+  "ELISpot_q05": 0.0,
+  "ELISpot_q10": 0.0,
+  "ELISpot_q25": 17.0
+ },
+ "n_test_by_visit": "{('IgG', 'V1plus28'): 2, ('IgG', 'V2plus28'): 41, ('IgG', 'V2plus90'): 26, ('T', 'V2plus28'): 40, ('T', 'V2plus90'): 24}"
+}
