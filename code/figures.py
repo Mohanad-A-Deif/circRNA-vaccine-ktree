@@ -170,7 +170,7 @@ def fig_sensitivity():
     fig, axes = plt.subplots(1, 2, figsize=(W2, 2.7))
     ax = axes[0]
     piv = s.pivot_table(index="L", columns="k", values="V", aggfunc="mean")
-    im = ax.imshow(piv.values, cmap="Blues", aspect="auto", origin="lower")
+    im = ax.imshow(piv.values, cmap="Reds", aspect="auto", origin="lower")
     ax.set_xticks(range(piv.shape[1])); ax.set_xticklabels(piv.columns)
     ax.set_yticks(range(piv.shape[0])); ax.set_yticklabels(piv.index)
     ax.set_xlabel("In-degree bound $k$"); ax.set_ylabel("Readout bins $L$")
